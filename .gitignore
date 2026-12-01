@@ -18,6 +18,10 @@ ui_docs/
 # runtime data
 local_storage/
 
+# generated audit / graph artifacts
+fixes.md
+graphify-out/
+
 # editor / OS
 .DS_Store
 .idea/
