@@ -8,12 +8,13 @@ extra hosts).
 from __future__ import annotations
 
 import os
+import secrets
 from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -69,6 +70,11 @@ class BaseAppSettings(BaseSettings):
     REDIS_PORT: int = 6379
     REDIS_DB: int = 0
     REDIS_URL: str | None = None
+
+    # Session JWT signing key. Required in production; dev/test use a
+    # process-local key unless SESSION_SECRET is explicitly configured.
+    SESSION_SECRET: str | None = None
+    SESSION_COOKIE_SECURE: bool | None = None
 
     # Storage
     DUCKDB_PATH: str = "local_storage/observa.db"
@@ -126,6 +132,12 @@ class BaseAppSettings(BaseSettings):
     def is_prod(self) -> bool:
         return self.ENVIRONMENT == Environment.PROD
 
+    @property
+    def session_cookie_secure(self) -> bool:
+        if self.SESSION_COOKIE_SECURE is not None:
+            return self.SESSION_COOKIE_SECURE
+        return self.is_prod
+
 
 class DevSettings(BaseAppSettings):
     DATABASE_BACKEND: DatabaseBackend = DatabaseBackend.SQLITE
@@ -141,6 +153,12 @@ class ProdSettings(BaseAppSettings):
     LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     CORS_ORIGINS: list[str] = Field(default_factory=list)
     ALLOWED_HOSTS: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def require_session_secret(self) -> ProdSettings:
+        if not self.SESSION_SECRET:
+            raise ValueError("SESSION_SECRET must be configured in production")
+        return self
 
 
 class TestSettings(DevSettings):

@@ -24,7 +24,7 @@ from observa.server.projects.services import (
 )
 
 router = APIRouter(
-    prefix="/api/projects/{project_id}/credentials",
+    prefix="/v1/api/projects/{project_id}/credentials",
     tags=["project-credentials"],
 )
 

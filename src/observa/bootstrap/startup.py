@@ -15,13 +15,8 @@ log = structlog.get_logger(__name__)
 
 
 async def on_startup(settings: BaseAppSettings, engine: AsyncEngine) -> None:
-    log.info(...)
+    # AsyncEngine exposes begin() for a single round-trip connectivity check.
+    # This supports either configured backend (SQLite in dev, Postgres in prod).
     async with engine.begin() as conn:
         await conn.exec_driver_sql("SELECT 1")
-    log.info("postgres.ok", host=settings.POSTGRES_HOST, db=settings.POSTGRES_DB)
-
-    if engine is not None:
-        # AsyncEngine exposes begin() for a single round-trip connectivity check.
-        async with engine.begin() as conn:
-            await conn.exec_driver_sql("SELECT 1")
-        log.info("postgres.ok", host=settings.POSTGRES_HOST, db=settings.POSTGRES_DB)
+    log.info("database.ok", backend=settings.DATABASE_BACKEND.value)

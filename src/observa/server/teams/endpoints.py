@@ -14,7 +14,7 @@ from observa.server.teams import schema, services
 
 
 router = APIRouter(
-    prefix="/api/teams",
+    prefix="/v1/api/teams",
     tags=["teams"],
 )
 

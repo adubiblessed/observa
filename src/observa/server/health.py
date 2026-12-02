@@ -31,7 +31,7 @@ async def liveness() -> dict[str, str]:
     return {"status": "healthy"}
 
 
-@router.get("/api/health")
+@router.get("/v1/api/health")
 async def application_health(request: Request) -> JSONResponse:
     """Application health endpoint returning overall system status and version info."""
     settings = getattr(request.app.state, "settings", None)
@@ -48,7 +48,7 @@ async def application_health(request: Request) -> JSONResponse:
     )
 
 
-@router.get("/api/health/database")
+@router.get("/v1/api/health/database")
 async def database_health(request: Request) -> JSONResponse:
     """Database health endpoint checking database reachability and query execution."""
     engine: AsyncEngine | None = getattr(request.app.state, "engine", None)
@@ -74,7 +74,7 @@ async def database_health(request: Request) -> JSONResponse:
         )
 
 
-@router.get("/api/health/storage")
+@router.get("/v1/api/health/storage")
 async def storage_health(request: Request) -> JSONResponse:
     """Storage health endpoint checking storage backend usability (DuckDB / local storage)."""
     settings = getattr(request.app.state, "settings", None)

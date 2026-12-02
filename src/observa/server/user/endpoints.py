@@ -13,7 +13,7 @@ from observa.server.user import schema
 
 
 router = APIRouter(
-    prefix="/users",
+    prefix="/v1/api/users",
     tags=["users"],
 )
 

@@ -1,40 +1,31 @@
 from __future__ import annotations
 
 import secrets
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from observa.config.settings import get_settings
 from observa.server.auth import schema
 from observa.server.model.user import User, AuthSession
+from observa.server.model.accounts import Account
 from observa.server.auth.services import _hash_password, _verify_password
-from observa.server.auth.dependencies import get_current_session, SESSION_COOKIE_NAME
+from observa.server.auth.dependencies import get_current_session
+from observa.server.auth.session_token import (
+    SESSION_COOKIE_NAME,
+    SESSION_IDLE_TIMEOUT,
+    set_session_cookie,
+)
 from observa.server.db.session import get_session
 
 router = APIRouter(tags=["auth"])
 
-# TODO: promote to BaseAppSettings (e.g. SESSION_TTL_HOURS) once configurable
-# session lifetime is needed. Kept local until then to avoid an unrequested
-# settings.py change.
-SESSION_TTL = timedelta(hours=24)
-
 # Precomputed once at import time so an unknown-email login still pays the
 # full password-hashing cost. Prevents timing-based user enumeration.
 _DUMMY_PASSWORD_HASH = _hash_password(secrets.token_urlsafe(32))
-
-
-def _set_session_cookie(response: Response, auth_session: AuthSession) -> None:
-    response.set_cookie(
-        key=SESSION_COOKIE_NAME,
-        value=str(auth_session.id),
-        httponly=True,
-        secure=True,  # requires HTTPS; see note below for local dev
-        samesite="lax",
-        max_age=int((auth_session.expires_at - datetime.now(UTC)).total_seconds()),
-    )
 
 
 @router.post(
@@ -55,6 +46,7 @@ async def register(
         email_verified=False,
     )
     session.add(user)
+    session.add(Account(user=user))
 
     try:
         await session.commit()
@@ -104,7 +96,7 @@ async def login(
 
     auth_session = AuthSession(
         user_id=user.id,
-        expires_at=datetime.now(UTC) + SESSION_TTL,
+        expires_at=datetime.now(UTC) + SESSION_IDLE_TIMEOUT,
     )
     session.add(auth_session)
 
@@ -114,7 +106,12 @@ async def login(
     await session.refresh(user)
     await session.refresh(auth_session)
 
-    _set_session_cookie(response, auth_session)
+    set_session_cookie(
+        response,
+        auth_session.id,
+        auth_session.user_id,
+        auth_session.expires_at,
+    )
 
     return schema.LoginResponse(
         id=user.id,
@@ -138,4 +135,10 @@ async def logout(
     auth_session.revoked_at = datetime.now(UTC)
     await session.commit()
 
-    response.delete_cookie(key=SESSION_COOKIE_NAME)
+    response.delete_cookie(
+        key=SESSION_COOKIE_NAME,
+        path="/",
+        secure=get_settings().session_cookie_secure,
+        httponly=True,
+        samesite="lax",
+    )
